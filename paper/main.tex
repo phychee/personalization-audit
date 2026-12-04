@@ -683,9 +683,11 @@ This work audits what personalized reward models learn about their users. On
 PRISM, gender and region can be partly read from a user's chat history (age
 cannot), even though no method uses them. So preference data carries
 demographic signal, and the probes that let an auditor check for stereotyping
-could also infer sensitive attributes. I release only aggregate results; all 
-data is public, with no new participants
-and no attempt to re-identify PRISM respondents. More broadly, personalization
+could also infer sensitive attributes. On PRISM, these probes reveal nothing
+beyond what its public survey already records, but applying them to private
+chat logs would require users' consent.
+I release only aggregate results, with no new participants and no attempt 
+to re-identify PRISM respondents. More broadly, personalization
 is not always desirable: tailoring answers to a user can slide into sycophancy
 or reinforce their biases. Future work should separate cases where tailoring is
 legitimate, such as coding style, from questions of fact. Environmentally, the
