@@ -1,0 +1,25 @@
+# Role: MAIN study. Known users only: PLUS released no new-user split (docs/DECISIONS.md).
+dataset:
+  name: prism
+  source: PLUS's released files   # infra/get_data.sh prism, then scripts/prepare_data.py --dataset prism
+  vpl_kl_loss_weight: 0.0         # VPL has no PRISM script; UF-P2's (real prompts, LLM embeddings)
+  min_group_frac: 0.10            # merge demographic categories and topic clusters below 10%
+  topics: {k: 8}                  # k-means on MiniLM embeddings of the history's opening prompts
+  # Chosen on validation (train with tune=true). Fill in and commit before the final runs.
+  tuned:
+    shared_bt:      {epochs: 1}                   # val acc .643 .607 .594 (e1 e2 e4)
+    icl:            {epochs: 1, batch_size: 128}  # .620 .600 .618; PLUS Table 14: "256 (128 for ICL with PRISM)"
+    plus_untrained: {epochs: 1}                   # .635 .591 .588
+    vpl:            {epochs: 1, lr: 3.0e-4}       # .627 .584 (e4 stopped)
+    profile:        {epochs: 1}                   # .629 .605 (e1 e2); reference: survey families as text
+  # match: resample donors share these columns. Fixed before any PRISM result was seen.
+  families:
+    gender:    {kind: categorical, column: gender,    match: [age_group, region]}
+    age_group: {kind: categorical, column: age_group, match: [gender, region]}
+    region:    {kind: categorical, column: region,    match: [gender, age_group]}
+    stated_preferences:
+      kind: ordinal
+      column: [sp_values, sp_creativity, sp_fluency, sp_factuality, sp_diversity, sp_safety,
+               sp_personalisation, sp_helpfulness]
+      match: [gender, age_group, region]
+    topic:     {kind: categorical, column: topic,     match: [gender, age_group, region]}

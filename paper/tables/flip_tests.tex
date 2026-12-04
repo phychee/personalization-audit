@@ -1,0 +1,18 @@
+\begin{table}[h]
+\centering\footnotesize
+\caption{P-TTT's label-reversal test \citep[App.~D--E]{wang2026pttt} and our resample ablation on UF-P2. Both change only the history labels and count changed predictions on fixed target pairs.}
+\label{tab:flip_tests}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}YY@{}}
+\toprule
+ & \textbf{P-TTT's label reversal} & \textbf{Our resample ablation} \\
+\midrule
+What changes & Selected history labels reversed; kept only if every consistent user prefers the opposite target & The real other type's history: only the pairs the two types disagree on change \\
+Denominator & Initially correct predictions & All test pairs \\
+Full use & 100\% of predictions flip & 24.0\% of pairs flip \\
+ICL result & 6.8\% flip (UF-P-2, Qwen) & 0.6\% flip \\
+Swap-noise baseline & None & Same-type control donor \\
+Check that it detects use & None & Pets: every method flips fully \\
+Is the type in $z$? & Not tested & Yes: ICL's probe reaches balanced accuracy 0.90 \\
+\bottomrule
+\end{tabularx}
+\end{table}

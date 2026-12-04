@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{The three user representations we audit, and how we read $z$ from each.}
+\label{tab:methods}
+\begin{tabularx}{\linewidth}{@{}lYYY@{}}
+\toprule
+\textbf{Method} & \textbf{What $z$ is} & \textbf{Known downside} & \textbf{How we read $z$} \\
+\midrule
+ICL \citep{nam2026plus} & The past labeled comparisons, placed in the reward model's prompt \lnine{19} & Grows with the history; redundant \lnine{20} & Last-layer hidden states, averaged over history tokens \\
+PLUS-untrained \citep{nam2026plus} & A text summary of the history written by a frozen LLM & Lossy, unrecoverable compression \lnine{29} & Last-layer hidden states, averaged over summary tokens \\
+VPL \citep{poddar2024vpl} & A Gaussian latent vector from a learned encoder & Not interpretable or transferable \lnine{24} & The encoder's posterior mean \\
+\bottomrule
+\end{tabularx}
+\end{table}

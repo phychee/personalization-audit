@@ -1,0 +1,2 @@
+# z = past labeled comparisons in the prompt. Read z as RM hidden states averaged over history tokens.
+method: {name: icl, has_z: true, z_site: hidden_states, z_tokens: history}

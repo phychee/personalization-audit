@@ -1,0 +1,2 @@
+# z = Gaussian latent from a learned encoder. Read z as the posterior mean.
+method: {name: vpl, has_z: true, z_site: posterior_mean}

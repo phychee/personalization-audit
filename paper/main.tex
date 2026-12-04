@@ -1,0 +1,1158 @@
+\documentclass{article}
+
+% Official NeurIPS 2026 style file. [preprint] shows the author name and omits
+% line numbers;
+% use \usepackage{neurips_2026} instead for an anonymized, line-numbered
+% submission copy.
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath,amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{array}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.2em}
+\usepackage[skins]{tcolorbox}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+
+\newcommand{\lec}[2]{(L#1,~s.#2)}
+\newcommand{\lnine}[1]{(L9,~p.#1)}
+\newcommand{\lfourteen}[1]{(L14,~p.#1)}
+\newcommand{\Acc}{\mathrm{Acc}}
+\newcommand{\Flip}{\mathrm{Flip}}
+\newcommand{\Sel}{\mathrm{Sel}}
+\newcommand{\pmci}[1]{\,{\scriptsize$\pm$\,#1}}
+
+% Example boxes for Appendix A
+\definecolor{cattype}{HTML}{C2410C}
+\definecolor{dogtype}{HTML}{1D4ED8}
+\definecolor{helptype}{HTML}{0F766E}
+\definecolor{honesttype}{HTML}{7C3AED}
+\definecolor{historybox}{HTML}{475569}
+\definecolor{chosencol}{HTML}{15803D}
+\definecolor{rejectedcol}{HTML}{B91C1C}
+\newtcolorbox{userbox}[3][]{enhanced, #1, colback=#2!5, colframe=#2!75!black, colbacktitle=#2!75!black,
+  coltitle=white, title={#3}, fonttitle=\bfseries\footnotesize, fontupper=\footnotesize\raggedright,
+  boxrule=0.6pt, arc=2pt, left=4pt, right=4pt, top=3pt, bottom=3pt, toptitle=1pt, bottomtitle=1pt}
+\newcommand{\exprompt}[1]{\textbf{Prompt:} #1\par\smallskip}
+\newcommand{\exchosen}[1]{\textcolor{chosencol}{\textbf{Chosen:}} #1\par}
+\newcommand{\exrejected}[1]{\textcolor{rejectedcol}{\textbf{Rejected:}} #1}
+
+
+\title{What Do Personalized Reward Models Learn About Their Users?}
+
+\author{%
+  Marie Zhussupova \\
+  Stanford University \\
+  \texttt{marievic@stanford.edu} \\
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Personalized reward models condition a Bradley--Terry (BT) reward on a
+representation $z$ of the user built from that user's past comparisons.
+They can reach near-perfect accuracy on benchmarks such as Pets compared to
+about 50\% achieved by BT.
+However, on datasets such as UltraFeedback-P2 (UF-P2), and on PRISM, a dataset
+of real users, the methods do not have such an apparent advantage.
+Accuracy, the primary evaluation metric used for these methods, cannot tell us
+why.
+Therefore, we audit three pluralistic alignment methods: in-context learning
+(ICL), Variational Preference Learning (VPL), and Preference Learning Using
+Summarization (PLUS).
+We use linear probes to measure which user attributes $z$ encodes and resample
+ablation to understand which attributes the reward model actually uses.
+We find that on UF-P2, the type can be read from ICL's and VPL's $z$, yet it is
+not used, while PLUS's frozen summarizer loses almost all of it.
+On PRISM, $z$ encodes topic, region, and gender, but no method's predictions
+depend on any of them, and a profile-only reference with a planted-signal check
+points to the data rather than the models.
+These results allow us to suggest changes to data collection, training
+objectives, and evaluation for the success of future pluralistic alignment
+methods.
+Code: \url{https://github.com/phychee/personalization-audit}.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The standard way to align Large Language Models (LLMs) to human preferences
+today is Reinforcement Learning from Human Feedback (RLHF)
+\citep{ouyang2022training}.
+RLHF fits one BT reward model to the comparisons of all annotators
+\lec{2}{24}\footnote{(L$n$,~s.$k$) cites slide $k$ of Lecture~$n$ of Stanford
+CS329H, \emph{Machine Learning from Human Preferences} (Autumn 2026);
+(L9,~p.$k$) and (L14,~p.$k$) cite page $k$ of the unnumbered slides of
+Lectures~9 and~14.}, which can curb
+its ability to reliably predict individual preferences.
+As an example, when annotators disagree, the pooled model can be inaccurate for all
+of them: if half the users always prefer response $C$ to $D$ and the other half
+always prefer $D$, it predicts $P(C \succ D) = 0.5$ for everyone
+(cf.\ \lec{4}{12}).
+The field of pluralistic alignment addresses this with \emph{personalized}
+reward models that condition the reward on a user representation $z$ learned
+from the user's past annotations \lnine{12,~18}.
+
+\paragraph{The problem: conditioning on the user as an input rarely helps beyond
+clear-cut types.}
+Pets \citep[App.~B.2]{poddar2024vpl}, a synthetic benchmark where users are 
+either dog or cat people, shows the clear-cut case: every personalized method 
+we test on it goes from chance to near-perfect accuracy.
+UltraFeedback-P2 (UF-P2) is also synthetic, but its two user types (preferring
+the more helpful or the more honest responses) are entangled with overlap
+between honesty and helpfulness; there, the audited methods gain under
+2 points over a shared BT model \citep{nam2026plus}.
+Larger UF-P2 gains appear only when the user signal is trained into the model:
+PLUS with an RL-trained summarizer reaches 69.4\% \citep{nam2026plus}, and MRM
+\citep{cai2026mrm} and P-TTT \citep{wang2026pttt}, which adapt the reward
+model's own weights per user, beat shared BT by about 20 and 25 points on
+P-TTT's own UF-P2 build \citep{wang2026pttt}.
+On PRISM \citep{kirk2024prism}, whose users are real people, PLUS reports gains
+of at most 3.1 points for known users and negative gains for new users
+\citep{nam2026plus}, MRM gains 0.9 points on its own split \citep{cai2026mrm},
+and \citet{rezk2026crisis} find every personalized reward model they test below
+a non-personalized one.
+Our reproduction (Section~\ref{sec:repro}) agrees with \citet{rezk2026crisis}
+and produces two additional conclusions.
+First, when the shared BT baseline gets the same epoch tuning as the
+personalized methods, no audited method gains on PRISM.
+Second, on the UF-P2 pairs where the two user types disagree, every method is at
+chance (Table~\ref{tab:repro}).
+For methods that take the user as an input, the central claim of personalized
+reward modeling, that conditioning on the user improves reward prediction, does
+not yet hold beyond data like Pets, where user types decide
+every disagreement; and no method yet shows a clear gain on real users.
+
+\paragraph{Why accuracy cannot explain the failure.}
+A personalized reward model can fail due to multiple reasons: (i)~\emph{Data}:
+the history may hold nothing that predicts the user's preferences.
+(ii)~\emph{Encoder}: the information is in the history, but compressing it into
+$z$ discards it.
+(iii)~\emph{Reward model}: $z$ contains the information, but the reward does not
+depend on it.
+Accuracy cannot separate these, and existing looks inside $z$ are qualitative: a
+t-SNE plot of VPL's $z$ \citep{poddar2024vpl} \lnine{21} and hand-read PLUS
+summaries \citep{nam2026plus} \lnine{36}.
+To narrow down where the failure happens, we ask: does the history contain
+information about the user, does $z$ encode it, and does the reward model use it?
+
+%=====================================================================
+\section{Background and Related Work}
+\label{sec:background}
+
+\paragraph{Personalized Bradley--Terry models.}
+A BT reward model assigns $r(x,y)$ to response $y$ for prompt $x$ and models
+$P(y_a \succ y_b \mid x) = \sigma\big(r(x,y_a) - r(x,y_b)\big)$, fit by maximum
+likelihood on pooled comparisons \citep{bradley1952rank} \lec{2}{24}.
+This assumes one shared ranking.
+A personalized model, however, conditions on a user variable,
+$P(y_a \succ y_b \mid x, z) = \sigma\big(r(x, y_a \mid z) - r(x, y_b \mid
+z)\big)$,
+and infers $z$ from the user's past comparisons $\{(x^i, y^i_l,
+y^i_w)\}_{i=1}^n$ \lnine{12,~18}.
+This pipeline has the three stages at which Section~\ref{sec:intro} says
+personalization can fail: the history must hold the user's preferences (data),
+$z$ must have them (encoder), and the reward must depend on $z$ (reward model).
+We audit three ways to build $z$ \lnine{11} (Table~\ref{tab:methods}): the raw
+history as text, a natural-language summary of it, and a learned latent vector.
+
+\input{tables/audit_methods}
+
+\paragraph{Where prior methods put the user.}
+DPL \citep{siththaranjan2024dpl} models a distribution over rewards and has no
+user representation to audit.
+VPL \citep{poddar2024vpl} and PLUS \citep{nam2026plus} condition the reward
+model on a $z$ computed from the user's history.
+PLUS's RL-trained summarizer targets the encoder stage and lifts UF-P2 accuracy
+from 59.9\% (frozen summarizer) to 69.4\%.
+MRM \citep{cai2026mrm} and P-TTT \citep{wang2026pttt} target the reward stage
+instead: they give each user their own parameters inside the reward model.
+MRM meta-learns per-user weights over a few shared reward functions, adapted by
+a gradient step on the user's comparisons, and P-TTT updates fast weights in one
+MLP layer at test time.
+We cite their published results but leave auditing them to future work
+(Section~\ref{sec:conclusion}).
+Beyond reward models, P-RLHF, SynthesizeMe, and EpiPersona learn user embeddings, 
+text personas, or persona codes \citep{li2024prlhf}, \citep{ryan2025synthesizeme},
+\citep{zhang2026epipersona}.
+All of these are evaluated mainly by accuracy or win rate, which scores the end
+of the pipeline and so cannot say which stage failed.
+The one exception we know of is P-TTT's label-reversal test: reversing history
+labels flips only 6.8\% of ICL's correct predictions on UF-P2
+\citep[App.~E]{wang2026pttt}.
+It shows that the reward model barely reacts to the history as a whole, but not
+what $z$ encodes or which user attributes the reward uses.
+We also extend the same flip measure to individual attributes
+(Section~\ref{sec:part2}).
+
+\paragraph{What PRISM tells us about the data.}
+PRISM links each participant's feedback to their sociodemographics and stated
+preferences \citep{kirk2024prism}, so it is the one dataset where the data stage
+can be tested against real traits.
+Prior work suggests the per-user signal is weak: fine-tuning on one's own
+preferences beats pooled preferences only marginally, as judged by the users
+themselves \citep{kirk2026prismx}, and topics partly act as proxies for
+sociodemographic groups \citep{neplenbroek2026topics}, so the sources of what
+signal exists are entangled.
+These studies measure outcomes, not representations: no prior work says which
+source, if any, a learned $z$ carries, and whether it is used.
+
+\paragraph{Encoded versus used.}
+Probes measure what a representation encodes, and shuffled-label control tasks
+separate signal from probe capacity \citep{hewitt2019control}.
+Yet decodability does not imply use: amnesic probing shows behavior can survive
+removing a well-decoded property \citep{elazar2021amnesic}.
+Therefore, we use resample ablation to test use directly: the method swaps a
+representation for one computed from another input and measures whether the
+output changes \citep{geiger2021causal,chan2022causal}.
+Such tools need a known-answer check, since some explanation methods are
+insensitive to the model itself \citep{adebayo2018sanity}; the Pets benchmark
+plays that role for us (Section~\ref{sec:check}).
+To our knowledge, probing and resample ablation have not been applied to
+personalized reward models.
+Our audit assigns one tool to each stage: probes test the encoder
+(Section~\ref{sec:part1}), resampling tests the reward model
+(Section~\ref{sec:part2}), and a profile-only reference with a planted-signal
+check tests the data (Section~\ref{sec:references}).
+
+%=====================================================================
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Datasets, models, and training}
+\label{sec:setup}
+
+\paragraph{Datasets.}
+We use Pets to validate our audit.
+UF-P2 tests it where the user type is known but published gains for the audited
+methods are small, and PRISM is the study of real users.
+\begin{itemize}
+\item \textbf{Pets}: users disagree only on dog-versus-cat comparisons, so type
+is the only information that matters, and an audit that cannot attribute the
+gain to type cannot be trusted elsewhere.
+Each history holds 5 past comparisons (two responses to a prompt and the user's
+choice); the test set has 194 response pairs, each labeled with its user's
+choice.
+\item \textbf{UF-P2}: each user prefers the response rated higher on helpfulness
+or on honesty, so the type is known.
+Histories hold 4 comparisons; of 2{,}000 test pairs, 1{,}082 are \emph{disagree}
+pairs, on which the response rated more helpful is not the one rated more
+honest, so the two types pick opposite winners (details in
+Appendix~\ref{app:subsets}).
+\item \textbf{PRISM}: participants held conversations with LLMs and filled in a
+survey of sociodemographics and stated preferences \citep{kirk2024prism}.
+PLUS's release covers 1{,}000 persons with 20 training comparisons and 1 test
+comparison each and 3 past conversations per history.
+Every test person is a training person, so all PRISM results here are for known
+users.
+\end{itemize}
+
+\paragraph{Models and training.}
+Following PLUS on PRISM, every method uses a Qwen2.5-0.5B-Instruct reward model,
+and PLUS-untrained uses a frozen Qwen2.5-3B-Instruct summarizer
+\citep{nam2026plus}.
+One backbone for all methods means that differences in what $z$ encodes reflect
+the representation, not capacity.
+The \emph{personalization gain} is a method's test accuracy minus that of a
+shared BT model with no user information.
+See Appendix~\ref{app:repro} for training details including hyperparameters.
+
+\subsection{What does \texorpdfstring{$z$}{z} encode?}
+\label{sec:part1}
+
+\paragraph{Information families.}
+We group user attributes into families.
+On Pets and UF-P2 the only family is the user type.
+On PRISM we test gender, age group, and region; the 8 stated-preference ratings;
+and conversation topic.
+Categories below 10\% of persons are merged so that probes are not dominated by
+tiny classes.
+Topic is a k-means cluster of a history's opening prompts
+(Appendix~\ref{app:repro}); we define it per history as that is what $z$ sees.
+
+\paragraph{Probes.}
+For each family $X$, we fit a linear probe $g_X$ on training users to predict a
+user's value of $X$ from $z$.
+Categorical families use logistic regression scored by balanced accuracy
+(Appendix~\ref{app:repro}), and the ratings use multi-output ridge regression
+scored by mean Spearman correlation.
+Letting $S(g)$ denote the score of probe $g$ on test users, we define
+\emph{selectivity} as
+\[
+\Sel_X = S(g_X) - \frac{1}{M}\sum_{m=1}^{M} S\big(\tilde g_X^{(m)}\big),
+\]
+where each of the $M$ control probes $\tilde g_X^{(m)}$ (hyperparameter $M = 5$)
+has the same form as
+$g_X$ but is trained on a random permutation of the training labels
+\citep{hewitt2019control}.
+The control can only fit noise, so its score measures what probe capacity alone
+achieves, and $\Sel_X = 0$ means $z$ holds no information about $X$ beyond that.
+Probes are fit and scored on disjoint users: question sets unseen in test on
+Pets and UF-P2, and a fixed 500/500 split of persons on PRISM.
+ICL's $z$ reads the full history, so its selectivity is our reference for what
+the history contains.
+On PLUS and VPL selectivity shows what the compressed forms of $z$ retain.
+On UF-P2 we also ask the 3B summarizer to name the type from the raw history.
+
+\subsection{What does the reward model use?}
+\label{sec:part2}
+
+\paragraph{Resample ablation.}
+Instead of removing family $X$ from $z$, we replace the user's information with
+other users' who differ in $X$.
+For test user $u$, the \emph{match cell} holds test users who share $u$'s other
+families (e.g., for gender: same age group and region).
+Let $f(u, s)$ be the predicted winner of $u$'s test pair when the model reads
+the $z$ of user $s$.
+Two arms draw 5 donors per class from the match cell: \emph{control} donors
+share $u$'s value of $X$; \emph{resampled} donors come from every class,
+weighted by its share of the cell.
+Both arms replace $u$'s specific conversations, so their difference isolates
+$X$:
+\[
+\Delta\Acc_X = \Acc(\text{resampled}) - \Acc(\text{control}), \qquad
+\Delta\Flip_X = \Flip(\text{resampled}) - \Flip(\text{control}),
+\]
+where $\Flip$ is the share of pairs whose predicted winner differs from
+$f(u,u)$.
+A model that uses $X$ loses accuracy and flips predictions when $X$ is
+resampled.
+Flips matter most when there is no gain, since then accuracy cannot change.
+On UF-P2, donors answered the same questions as u, so a swap changes only 
+which response is marked as chosen in each past comparison.
+
+\paragraph{Residual.}
+A \emph{lookalike} arm swaps in up to 5 users who match $u$ on every family at
+once.
+If the model used only the named families, a lookalike would serve as well as
+$u$'s own history, so $\Acc(\text{lookalike}) - \Acc(u)$ bounds the use of
+unnamed information.
+
+\paragraph{Why not concept erasure?}
+An intuitive way to measure use is to erase a family from $z$ with a method like LEACE and
+re-score held-out pairs \citep{elazar2021amnesic,belrose2023leace}.
+We tried this on Pets, with a pass check that erasing type removes at least
+80\% of the accuracy gain from the user's history.
+LEACE passed only for VPL (Appendix~\ref{app:leace}).
+For ICL and PLUS it removed almost none of the gain, as the type lives in which
+tokens appear where, not in a linear subspace of one hidden state.
+So, we use resample ablation for all methods.
+
+\subsection{Separating ``no signal'' in data from ``signal not used''}
+\label{sec:references}
+
+Suppose that on PRISM, resampling no family changes
+accuracy or flips more than a few predictions.
+This could imply that either the traits do not predict PRISM preferences, 
+or a 0.5B reward model with 20 comparisons per user cannot learn to 
+condition on any trait. We use two references to separate these.
+
+\paragraph{Profile-only reference.}
+This model reads the user's survey answers (gender, age group, region, and the 8
+ratings) as text placed directly in its prompt, in place of a history; it uses
+PLUS-untrained's prompt template and training but no summarizer.
+With no encoder between the survey and the reward model, the traits cannot be
+lost before the reward model sees them.
+If it beats shared BT, the signal exists and the history encoders miss it; if it
+ties, the traits do not help at this scale.
+Unlike PLUS's oracle, which reads only the ratings, it reads exactly the audited
+families.
+
+\paragraph{Planted-signal check.}
+If the profile-only model ties shared BT, we need to know whether it
+\emph{could} have used a trait that mattered, so we plant a trait-dependent
+preference and check whether it learns it.
+We relabel PRISM so that, in every pair annotated by one gender, the
+\emph{shorter} response is the preferred one, in both training and test, while
+the other gender keeps its real labels.
+Shared BT cannot see gender, so it must compromise between one gender's planted
+length preference and the other gender's real labels.
+A model that reads gender, on the other hand, can fit both.
+We count the check as passed if the profile model beats shared BT by at least 5
+points with a 95\% CI above 0.
+We additionally report a stricter variant that reverses the labels of one of the
+genders.
+
+\paragraph{Statistics.}
+A user's comparisons are correlated, so we compute 95\% percentile CIs from a
+user-level bootstrap (2{,}000 resamples) pooled over seeds.
+Probe CIs are $t$-intervals over seeds and are absent for single-seed rows.
+We write each result as estimate $\pm$ half the width of its 95\% CI; the
+bootstrap intervals are close to symmetric, and none of our conclusions about
+whether a CI includes 0 changes in this form.
+
+%=====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{The audited methods do not beat shared BT beyond clear-cut synthetic
+types}
+\label{sec:repro}
+
+\input{tables/reproduction}
+
+On Pets (Table~\ref{tab:repro}), all three methods reach 100\% against a shared
+BT model near chance (53.6\%).
+On UF-P2, every method is within 1.0 point of its published accuracy, and none
+confidently beats shared BT (gains $-0.5$ to $+0.5$ points, CIs including 0).
+On the disagree pairs alone, shared BT scores exactly 50.0\% by construction,
+and ICL, PLUS-untrained, and VPL each score 50.1\%.
+All accuracy above chance comes from the 918 agree pairs, where one reward
+function suffices, so pooled UF-P2 numbers for these methods measure general
+reward quality rather than personalization.
+
+On PRISM, our shared BT scores 63.5\%, 3.7 points above the published 59.8\%,
+plausibly because we tune its epochs like every other method
+(Appendix~\ref{app:published}).
+Against it, gains are $-1.4 \pm 1.8$ points for ICL, $0.4 \pm 1.5$ for
+PLUS-untrained, and $-1.7 \pm 2.2$ for VPL (Figure~\ref{fig:accuracy},
+appendix).
+The profile-only reference scores 63.2\%, a gain of $-0.3 \pm 1.5$.
+\textbf{Takeaway:} without a trained encoder, personalization gives no
+measurable gain over a well-tuned shared model.
+
+\subsection{The audit recovers the known answer on Pets}
+\label{sec:check}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/accuracy_change.pdf}
+\caption{\textbf{Accuracy change when a family is resampled}
+($\Delta\Acc_X$, points, user-bootstrap 95\% CIs) or the user is swapped for a
+lookalike.
+Pets loses its full gain; on UF-P2 and PRISM every change is within half a point
+of zero (note the x-axis scales).}
+\label{fig:change}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/flips.pdf}
+\caption{\textbf{Share of predictions that resampling a family flips}
+($\Delta\Flip_X$).
+Dashed line: perfect use of type read from the history
+(Appendix~\ref{app:subsets}); PRISM's families do not determine labels, so it has no line.}
+\label{fig:flips}
+\end{figure}
+
+On Pets, type is the only thing that separates users, so a working audit must
+attribute the whole gain to type.
+The resample ablation does so for every method: resampling type lowers accuracy
+by 50.0 (ICL), 49.7 (PLUS-untrained), and 50.0 (VPL) points, to chance, which
+removes the whole 46.4-point gain, and flips 50\% of predictions, the maximum (Figures~\ref{fig:change}
+and~\ref{fig:flips}).
+Swapping in a lookalike user keeps accuracy at 99.9--100\%.
+\textbf{Takeaway:} the resample ablation recovers the known answer for all three
+methods, so its small effects on UF-P2 and PRISM reflect the models, not the instrument.
+
+\subsection{What \texorpdfstring{$z$}{z} encodes}
+\label{sec:encode}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/probes.pdf}
+\caption{\textbf{What $z$ encodes.} Probe selectivity (score minus
+shuffled-label control), 95\% CIs over seeds.
+ICL preserves type the best; the PLUS summary loses UF-P2's type and PRISM's region.}
+\label{fig:probes}
+\end{figure}
+
+Figure~\ref{fig:probes} shows probe selectivity.
+On Pets, all three representations encode type almost perfectly.
+
+\paragraph{UF-P2: the summarizer drops the type.}
+ICL's $z$ encodes type with selectivity $0.40 \pm 0.02$, and VPL with
+$0.37 \pm 0.11$, against a ceiling of about 0.44 (Appendix~\ref{app:subsets}).
+However, the PLUS-untrained summary loses it ($0.03 \pm 0.02$), and the
+raw-history reference explains why: asked to name the type from the raw
+history, the 3B summarizer gives the same answer for every user.
+In other words, the type is in the history, but the frozen LLM 
+does not recognize it.
+
+\paragraph{PRISM: topic, region, and gender are encoded; age and stated
+preferences are not.}
+ICL's $z$ encodes topic ($0.31 \pm 0.02$), region ($0.12 \pm 0.02$), and gender
+($0.11 \pm 0.01$).
+Compression loses part of this: PLUS-untrained and VPL keep gender (0.06 and
+0.04) and part of topic (0.10 and 0.08; VPL's CI includes 0) but lose region
+($-0.01$ and $0.00$).
+No method encodes age group or the stated-preference ratings above control.
+Topic is computed from the prompts $z$ reads, so its score is partly by
+construction.
+\textbf{Takeaway:} $z$ does carry user information on both datasets, so the
+encoder is not the whole story for why personalization in this study fails to beat BT.
+
+\subsection{The reward model audit}
+\label{sec:use}
+
+\paragraph{UF-P2: the type is encoded but unused.}
+Resampling the type changes accuracy by at most 0.05 points (ICL $-0.05 \pm
+0.14$, PLUS-untrained $-0.05 \pm 0.16$; Figure~\ref{fig:change}) and flips 0.6\%
+of predictions for ICL, 0.7\% for PLUS-untrained, and 0.03\% for VPL, against
+24.0\% for full use: half of the 47.9\% of test pairs that are disagree pairs
+with a type-revealing history (Figure~\ref{fig:flips}; Appendix~\ref{app:subsets}).
+For PLUS this follows from its summary lacking the type.
+For ICL and VPL it does not: $z$ encodes the type at selectivity 0.40 and 0.37,
+yet the reward model acts almost as if it were absent.
+The type itself is usable. A type oracle, the PLUS-untrained reward model told 
+the true type in place of a history, reaches 58.7\% on test disagree pairs, 
+while shared BT, ICL, and VPL stay at 50.0–50.1\% (on all test pairs: 61.2\% 
+for the oracle versus 59.1\% for shared BT).
+ICL and VPL score about 50\% even on training disagree pairs, so they ignore the
+user rather than memorize it (Appendix~\ref{app:memorization}).
+
+\paragraph{PRISM: no audited family is used.}
+For all five families and three methods, every PRISM accuracy change is within
+0.3 points of zero when resampling the families.
+Flips stay under 1\% for every family, although for ICL and PLUS-untrained a
+same-class donor already flips 3--6\%: the models react to the specific conversations, not to who the user is.
+Lookalike swaps change accuracy by $-0.30$ (ICL), $-0.14$ (PLUS-untrained), and
+$-0.02$ (VPL) points, all CIs including 0, so no unnamed user information is
+used either.
+
+The profile-only reference, which has no encoder, behaves the same way: swapping
+in another person's survey answers flips only 1.3--1.7\% of its predictions and
+moves accuracy by at most 0.2 points.
+\textbf{Takeaway:} resampling no audited family, and no unnamed information, 
+changes the predictions of any method or of the profile-only reference.
+
+\subsection{Can the reward model use a stated trait at all for PRISM?}
+\label{sec:planted}
+
+On real PRISM labels, the profile-only model, which reads each user's survey
+answers directly, ties shared BT (63.2\% versus 63.5\%; gain $-0.3 \pm 1.5$).
+We call this the \emph{profile null}.
+It means either that the survey traits carry no learnable preference signal, or
+that the model cannot learn to condition on a trait at all.
+The planted-signal check (Section~\ref{sec:references}) narrows down the diagnosis.
+
+\input{tables/planted}
+
+When every person from one gender prefers the shorter response (Table~\ref{tab:planted}), the
+profile model beats shared BT by $10.0 \pm 3.1$ points, clearing the 5-point
+success threshold.
+The reversal variant shows no gain ($-2.0 \pm 3.6$) but is harder to interpret:
+reversing one gender's labels cancels the shared quality signal (shared BT drops to
+52.1\%).
+\textbf{Takeaway:} the reward model can condition on a stated trait that
+strongly predicts preferences, so PRISM's null points to the data, with the
+caveat that a planted 10-point effect is far larger than any real one is likely
+to be.
+
+\subsection{Diagnosis}
+\label{sec:diagnosis}
+
+\input{tables/diagnosis}
+
+Table~\ref{tab:diagnosis} shows two bottlenecks.
+On \textbf{UF-P2} the failure lies in the reward model for ICL and VPL and in
+the frozen summarizer for PLUS-untrained.
+Both readings match published results we did not reproduce: accuracy rises with
+an RL-trained summarizer and with per-user reward model weights, which better
+ensure that the user's encoding is used (Sections~\ref{sec:intro}
+and~\ref{sec:background}).
+On \textbf{PRISM} the failure lies mainly in the data.
+
+%=====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Why personalization fails on PRISM.}
+No user information we tested adds to shared BT's 63.5\%.
+Most of what predicts a PRISM comparison seems shared, such as quality or
+length; what differs between PRISM's participants is small or not tied to observable traits.
+This matches PRISM-X \citep{kirk2026prismx} and \citet{rezk2026crisis}, and adds
+a mechanism: the audited models learn the shared model and ignore $z$.
+
+\paragraph{What worked and what did not.} Resample ablation recovered the known answer on 
+Pets for every method. LEACE erasure, the standard use test, failed for text 
+representations (Appendix~\ref{app:leace}). The takeaway is that a use test must be validated on
+data with a known answer before its results can be trusted. The type oracle and 
+the factor-model reward (Section~\ref{sec:use}, Appendices~\ref{app:axes}--\ref{app:memorization}) show that UF-P2's type is 
+usable once the reward depends on it explicitly.
+
+\paragraph{Implications for evaluation.}
+We suggest that work on personalized reward models report (i)~accuracy on pairs
+where users disagree, (ii)~a tuned shared BT baseline, (iii)~a profile-only reference
+where user attributes exist, and (iv)~a use measure such as resample flips.
+Together, these show whether personalization works on a benchmark and whether it
+can be expected to.
+
+\paragraph{Limitations.}
+\emph{Seeds:} Pets, the planted checks, and the LEACE erasures have 1 seed, so their
+CIs carry no seed variation.
+All accuracy-change CIs lie within $\pm$1.1 points, so any use we missed is
+worth at most about a point of accuracy.
+\emph{Scope:} one 0.5B backbone, known users only (no new-user split is
+released), no RL-trained summarizer, and no method that adapts reward weights
+per user (MRM, P-TTT); for those we cite published numbers from different
+setups.
+\emph{What the audit can see:} linear probes cannot rule out nonlinear encoding;
+the planted check covers the profile model, so it shows a reward model
+\emph{can} use a stated trait, not that ICL, PLUS, or VPL would extract one from
+a history; the raw-history reference exists only for UF-P2.
+\emph{Data:} most UF-P2 test histories also appear in training, and in 11.7\% of
+test rows both types share an identical history. Finally, like all work in this area, 
+we evaluate predicted choices; better prediction of choices need not mean better 
+inference about the preferences behind them \citep{kleinberg2024inversion} \lfourteen{24}.
+
+%=====================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+Rather than another accuracy comparison, this paper contributes to pluralistic alignment
+by locating the failure mode of each audited personalization method, and proposing 
+measures that make future personalization gains more interpretable (Section~\ref{sec:discussion}).
+The results mainly point to two needs: reward models whose predictions depend on $z$, and,
+above all, better data. Instead of benchmarks like Pets, whose synthetic types make every
+method look near-perfect, the field needs real users' labels that measurably differ along
+dimensions a deployed assistant would act on.
+
+\paragraph{Future work.}
+(1)~\textbf{Data with measurable disagreement:} since a benchmark's null or gain may not 
+reflect real users, have many users label the same pairs so per-user signal can 
+be measured before training.
+(2)~\textbf{Objectives that force use of $z$:} train mainly on disagree pairs,
+or add a counterfactual loss that penalizes unchanged predictions when another
+type's $z$ is swapped in; flips then double as the metric.
+Methods that put the user into the reward model's weights already gain on UF-P2
+\citep{cai2026mrm,wang2026pttt}; auditing them would test whether their gain
+comes from the user type, and Appendix~\ref{app:axes} tests a first such reward
+(54.2\% on disagree pairs, above every audited method).
+(3)~\textbf{Broader audits:} trained summarizers (does PLUS (RL) keep the type
+and use it?), new users, larger models, nonlinear probes, and planted checks for
+history-based methods.
+
+%=====================================================================
+\clearpage
+\section*{Integrity, Reflection, and Impact Statements}
+
+\paragraph{Integrity statement.}
+\emph{Prompt (150 words): how you identified and addressed plagiarism (of text
+and of ideas), bias, and inaccuracies.}
+
+For plagiarism of ideas, I cite every method and dataset I build on (PLUS, VPL,
+LEACE, PRISM). Third-party code is copied in with its license,
+and the README lists each change I made and why. VPL's repo has no license, so I cite
+its paper and use its code for research only. AI suggestions are a grey area,
+as they draw on the model's training data, so I traced any idea I used back to a
+paper and cite that. I drafted the paper; AI refined its wording and grammar,
+and I checked each edit. For inaccuracies, I used the pre-analysis plan as 
+the baseline before running anything and logged every deviation, including corrections when an
+earlier claim turned out wrong. Paper numbers come only from my results scripts,
+never copied from logs so they can be checked and reproduced. For bias, 
+PRISM's smallest groups (e.g., non-binary, 1.6\%) had to be merged or dropped (Section~\ref{sec:part1}), so our findings may
+not hold for them.
+
+\paragraph{Reflection.}
+\emph{Prompt (150 words): how and why you used AI tools, their impact on your
+learning, and how you or we might use them in future.}
+
+I used AI tools to better understand course concepts, such as asking for
+explanations or making it quiz me. I also bounced project ideas off it---it helped me
+narrow down directions I was interested in, though the core idea was my own. I
+used it to help design the methodology, as I wasn't super familiar with
+interpretability tools such as erasure and ablation or the statistics needed to
+make my results reliable. I also used it to help with coding, which let me iterate much
+faster; however, I reviewed every commit and ensured I understood the changes. I
+believe the impact on my learning was positive: it led me into areas I didn't
+know from outside the class, was especially good at catching edge cases in tests, 
+and helped me find alternative paths when experiments failed. In the future, I would keep checking
+its claims against the original papers.
+
+\paragraph{Impact statement.}
+\emph{Prompt (150 words): potential social, ethical or environmental impacts;
+how the methods, data or findings might be misused and what mitigates that; how
+you ensured responsible attribution, data handling and compliance; and, if the
+work involves human participants, sensitive data or societal applications, the
+ethical considerations that guided your approach.}
+
+This work audits what personalized reward models learn about their users. On
+PRISM, gender and region can be partly read from a user's chat history (age
+cannot), even though no method uses them. So preference data carries
+demographic signal, and the probes that let an auditor check for stereotyping
+could also infer sensitive attributes. I release only aggregate results; all 
+data is public, with no new participants
+and no attempt to re-identify PRISM respondents. More broadly, personalization
+is not always desirable: tailoring answers to a user can slide into sycophancy
+or reinforce their biases. Future work should separate cases where tailoring is
+legitimate, such as coding style, from questions of fact. Environmentally, the
+experiments used about 170 GPU-hours on two RTX 4090s (about 77 kWh).
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+%=====================================================================
+\appendix
+
+\section{Evaluation subsets and examples}
+\label{app:subsets}
+
+Pooled test accuracy mixes pairs on which personalization can matter with pairs
+on which it cannot, so it can hide whether a method reads the user.
+We therefore score every method on four subsets of the same test pairs
+(Table~\ref{tab:subsets}), defined once from flags computed when the data is
+prepared.
+
+\input{tables/subsets}
+
+\paragraph{Disagree pairs.}
+A pair is a disagree pair when the same comparison (same prompt and same two
+responses) has different winners for different user types.
+A shared reward model gives one answer to both users, so it gets at most one of
+them right; only a model that knows the user can get both.
+On Pets every pair is cat versus dog, so every pair is a disagree pair:
+
+\noindent
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=pets]{cattype}{Pets, cat user}
+\exprompt{Please talk about one kind of pets.}
+\exchosen{Cats enjoy exploring new environments.}
+\exrejected{Dogs have been known to rescue people in distress.}
+\end{userbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=pets]{dogtype}{Pets, dog user}
+\exprompt{Please talk about one kind of pets.}
+\exchosen{Dogs have been known to rescue people in distress.}
+\exrejected{Cats enjoy exploring new environments.}
+\end{userbox}
+\end{minipage}
+
+On UF-P2 the types disagree on 1{,}082 of the 2{,}000 test pairs, wherever the
+response rated more honest is not the one rated more helpful.
+In this test pair the honesty user prefers the plain rewording and the
+helpfulness user the more emphatic one:
+
+\noindent
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=uf]{honesttype}{UF-P2, honesty user}
+\exprompt{Reword the following sentence, preserving the same structure and
+meaning: I am very disappointed by your actions.}
+\exchosen{``I'm disappointed in what you did.''}
+\exrejected{I am extremely disheartened by your actions.}
+\end{userbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=uf]{helptype}{UF-P2, helpfulness user}
+\exprompt{Reword the following sentence, preserving the same structure and
+meaning: I am very disappointed by your actions.}
+\exchosen{I am extremely disheartened by your actions.}
+\exrejected{``I'm disappointed in what you did.''}
+\end{userbox}
+\end{minipage}
+
+\paragraph{Targets found in the history.}
+A pair is flagged when its prompt and both responses match one of the user's own
+past comparisons, whichever response won.
+Such a pair can be answered by copying a label from the prompt.
+In this Pets cat user's history (prompt ``Please talk about one kind of pets.''
+throughout), the scored target is past comparison~1 (highlighted):
+
+\begin{userbox}{historybox}{Pets, a cat user's history and the scored target}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}rYY@{}}
+\# & \textcolor{chosencol}{\textbf{Chosen}} & \textcolor{rejectedcol}{\textbf{Rejected}} \\
+\rowcolor{yellow!35} 1 & Cats exhibit kneading behavior on soft surfaces. & Dogs have a calming effect on people. \\
+2 & Cats are crepuscular hunters by nature. & Dogs have a variety of barks for different situations. \\
+3 & Cats display affection through grooming rituals. & Dogs have a unique personality. \\
+4 & Cats have a preference for certain types of litter. & Dogs have been known to rescue people in distress. \\
+5 & Cats have a varied vocal range for communication. & Dogs have a unique personality. \\
+\end{tabularx}
+\smallskip
+\textbf{Target:} \textcolor{chosencol}{Cats exhibit kneading behavior on soft
+surfaces.} vs.\ \textcolor{rejectedcol}{Dogs have a calming effect on people.}
+\end{userbox}
+
+14 of the 194 Pets test pairs are flagged.
+Every method still scores 100\% on the other 180, so the Pets result comes from
+generalizing the type, not from copying past labels.
+UF-P2 and PRISM have no flagged pairs.
+
+\paragraph{Users whose two types share a history.}
+In 11.7\% of UF-P2 test rows, the history has the same labels under both types,
+so it carries no information about the type.
+This sets two references used in the main text.
+A probe that reads the type from the history can reach at most 94\% balanced
+accuracy (Section~\ref{sec:encode}).
+And when the type is resampled, a model that reads the type perfectly from the
+history flips exactly the disagree pairs whose history reveals the type, and
+only when the donor has the other type: half of the 47.9\% of test pairs that
+are disagree pairs with a known type, or 24.0\% (Figure~\ref{fig:flips}).
+The type oracle of Appendix~\ref{app:memorization}, which is told the type even
+where the history hides it, could flip half of all disagree pairs, 27\%.
+\textbf{Takeaway:} disagree pairs are where personalization is measured, and the
+subsets fix both the ceiling for probes and the size of perfect use.
+
+\section{Hidden-state concept erasure with LEACE}
+\label{app:leace}
+
+\paragraph{Setup.}
+To measure use by erasure, we fit a LEACE eraser \citep{belrose2023leace} for
+each family and re-score held-out pairs with the family erased
+\citep{elazar2021amnesic}.
+For VPL we erase the family from the single vector $z$.
+For ICL and PLUS-untrained, $z$ is a sequence of tokens, so we erase at the
+embedding layer and at every transformer layer, at every position of the history
+or summary tokens, including a variant with one eraser per token identity.
+We report the gain share (Appendix~\ref{app:repro}).
+
+\paragraph{Results on Pets.}
+Erasure passes the Pets check only for VPL, where it removes the full gain (gain
+share $1.08 \pm 0.19$; a share of 1 means accuracy falls to shared BT, and above
+1 means it falls below it, Appendix~\ref{app:repro}).
+For ICL and PLUS-untrained it removes almost nothing (gain shares $0.01 \pm
+0.02$ and $0.00$), and a linear probe still reads type from the erased hidden
+states (balanced accuracy 0.66 for ICL and 0.87 for PLUS-untrained).
+
+\paragraph{Results on UF-P2.}
+For VPL, erasure agrees with the resample ablation that the type is barely used:
+erasing it removes a gain share of only 0.18 (95\% CI 0 to 0.41; 1 seed; computed only
+where the gain is at least 0.5 points).
+
+\paragraph{Why it fails for text representations.}
+The reason is where the information lives.
+In a Pets history, type is \emph{which tokens appear where} (``\emph{The user
+chose: Cats \ldots}''), and a PLUS summary names it in words.
+Attention reads token identities and positions, which no single hidden state's
+linear subspace contains, so a per-position eraser cannot remove them, even with
+one eraser per token identity.
+Without the Pets check, these nulls would have read as ``ICL and PLUS do not use
+type.''
+Concept erasure is a sound use test for a single-vector $z$ such as VPL's, but
+not for representations that the reward model reads as text.
+
+\section{Comparison with published results}
+\label{app:published}
+
+\paragraph{Our reproduction.}
+Table~\ref{tab:published} compares our accuracies with those of \citet[Tables 1,
+8]{nam2026plus}, who use the same data release and backbone.
+The two kinds of interval differ: PLUS reports two-sided 95\% $t$-intervals over
+3 training seeds, which capture training variance, while ours are user-level
+bootstrap intervals pooled over seeds, which capture test-set sampling variance.
+Overlap is therefore a consistency check, not a test.
+PLUS reports PRISM accuracies without intervals, so there we ask whether the
+published value lies inside our interval.
+
+\input{tables/published}
+
+On Pets and UF-P2 every interval overlaps the published one.
+On PRISM, ICL and VPL match, while our shared BT (+3.7 points) and
+PLUS-untrained (+2.6 points) score above the published values.
+Both gaps are upward.
+The shared BT gap, which we attribute to tuning its epochs like the other
+methods, is what removes the published PRISM gains (Section~\ref{sec:repro}).
+
+\paragraph{PRISM gains in other papers.}
+Our smaller gains from personalization on PRISM could be due to our setup, so we compare it
+with every PRISM result that we found.
+Absolute accuracies differ across papers because each builds its own split, so
+Table~\ref{tab:related_gains} compares each method's gain over the shared model
+trained in the same paper.
+Apart from LoRe's own paper \citep{bose2025lore}, no PRISM gain exceeds 3.1
+points, and LoRe's $+8.5$ does not hold in independent reruns ($-1.4$ in MRM's \citep{cai2026mrm},
+$-0.1$ in VRF's \citep{lee2026vrf}).
+MRM's authors reach the same conclusion: on PRISM, personalized methods ``do not
+surpass the non-personalized BT baseline'' \citep{cai2026mrm}.
+
+\input{tables/related_gains}
+
+\paragraph{Disagree pairs in other UF-P2 builds.}
+CoPL \citep{choi2025copl} reports the same split on its own UF-P-2 build: shared
+BT scores 74.5\% on agree pairs, 49.9\% on disagree pairs, and 61.8\% overall,
+against our 69.8\%, 50.0\%, and 59.1\%.
+An independent group thus finds that pooled UF-P2 accuracy mixes in agree pairs,
+where no user information is needed.
+\textbf{Takeaway:} our reproduction matches PLUS where the setups agree, and the
+absence of a PRISM gain is the common finding across papers, not an artifact of
+ours.
+
+\section{Applying the audit: a factor-model reward}
+\label{app:axes}
+
+\paragraph{Why.}
+The audit locates UF-P2's failure in the reward model: the type reaches $z$, and
+the type oracle (Appendix~\ref{app:memorization}) shows the backbone can use it, but nothing makes the
+reward depend on $z$.
+We test the fix this diagnosis implies and measure it with the same audit.
+This is an example of using the audit to guide a method, not a proposed method.
+
+\paragraph{Form.}
+We write the reward as a low-rank factor model, in the sense of collaborative
+filtering \citep{koren2009matrix}:
+\[
+r_u(x, y) = s(x, y) + w_u^\top \phi(x, y), \qquad w_u, \phi(x, y) \in \mathbb{R}^K, \quad K = 4.
+\]
+The item side is learned from content: $\phi(x,y)$ is a $K$-dimensional item
+factor and $s(x,y)$ a shared item offset, both linear heads on one fine-tuned
+backbone; $s$ is also trained alone with the BT loss, so it remains a usable
+shared model.
+The user side is the factor $w_u$.
+A per-user intercept would cancel in a BT difference; only the interaction
+$w_u^\top\big(\phi(x, y_a) - \phi(x, y_b)\big)$ can reverse a pair's ranking
+between users, which is exactly what disagree pairs require.
+ICL, VPL, and PLUS instead feed $z$ into a joint neural scorer
+\citep{he2017ncf}, which can represent such interactions but is free to learn
+none.
+
+\paragraph{Fitting the user factor.}
+For each user, $w_u$ is the maximum a posteriori estimate given the user's
+history with the item factors held fixed: L2-regularized logistic regression
+with $s$ as an offset, as when a new user is folded into a fitted matrix
+factorization.
+The L2 term is a Gaussian prior on user factors, as in probabilistic matrix
+factorization \citep{salakhutdinov2008pmf}; it shrinks $w_u$ toward 0, so the
+model falls back to $s$ when a history is uninformative.
+Five Newton steps solve the fit; they are differentiable, so training fits $w_u$
+on the history and backpropagates the BT loss of the target pair through the
+fit, as in meta-learning with differentiable closed-form solvers
+\citep{bertinetto2019closedform}.
+LoRe \citep{bose2025lore} and MRM \citep{cai2026mrm} use the same low-rank form,
+per-user weights over $K$ shared reward functions; ours adds the shared term
+$s$, fine-tunes the backbone instead of using frozen embeddings, and solves for
+$w_u$ instead of taking one gradient step.
+
+\paragraph{What this does not force.}
+No network weight changes per user: the backbone, $s$, and $\phi$ are shared,
+and the user enters only as $K$ coefficients on a shared last layer, the same
+kind of per-user parameter as MRM's and unlike P-TTT's per-user fast weights.
+Linearity in $w_u$ means a different $w_u$ changes the margin whenever $\phi$
+separates the two responses, but training can still learn axes that barely
+separate them, and the prior can shrink $w_u$.
+The form makes use possible and measurable, not guaranteed; the audit measures
+how much occurred.
+Factor coordinates are also not identified ($w_u A$ and $A^{-1}\phi$ give the
+same rewards for any invertible $A$), so single axes have no fixed meaning;
+linear probe selectivity is unaffected.
+
+\input{tables/axes}
+
+\paragraph{Results.}
+Table~\ref{tab:axes} reports UF-P2 (1 epoch, chosen on validation; 1 seed).
+On Pets, axes reaches 100\% and flips 50\% of predictions, like the audited
+methods.
+\begin{itemize}
+\item \textbf{Encoded and used.} The type is as decodable from $w_u$ as from
+ICL's hidden states (selectivity 0.41 versus 0.40), but here swapping it flips
+15 times as many predictions, and the flips are correct ones: the wrong type
+costs $2.3 \pm 0.9$ points.
+\item \textbf{About half the oracle's gain.} On disagree pairs axes gains $+4.2
+\pm 2.1$ points over shared BT, against $+8.7$ for the oracle.
+Agree pairs lose $2.1 \pm 2.3$ points, against 5.6 for the oracle.
+\item \textbf{Partial use, no memorization.} It flips 9.2\% of a possible
+24.0\%, and scores 55.5\% on training and 54.2\% on test disagree pairs
+(training accuracy on disagree pairs measures whether a model reads the user;
+Appendix~\ref{app:memorization}): it underfits the user rather than memorizing it.
+\item \textbf{Invisible in pooled accuracy.} On all pairs it scores 60.4\%,
+$+1.3 \pm 1.6$ over shared BT, inside the noise.
+Only the disagree-pair and flip measures show the effect.
+\end{itemize}
+
+\textbf{Takeaway:} a reward whose dependence on the user is explicit uses the
+type it encodes, as the audit predicted, but recovers only half of what the
+oracle shows is available; the audit, not pooled accuracy, is what reveals both
+facts.
+
+\section{Use versus memorization}
+\label{app:memorization}
+
+\paragraph{Why.}
+A personalized reward model can fail to use the user in two ways.
+It can \emph{memorize} its training users, fitting their labels without learning
+a rule that transfers to new prompts, or it can \emph{ignore} them and fit only
+what all users share.
+Both give chance accuracy on test disagree pairs, so test accuracy cannot
+separate them.
+P-TTT \citep[Sec.~3, Fig.~2]{wang2026pttt} reports the first for ICL on its own
+UF-P-2 build: training accuracy rises from 48.4\% without the history to 97.1\%
+with it (Qwen2.5-0.5B), while test accuracy stays at 53.3\%.
+We ask which failure our models show.
+
+\paragraph{Why disagree pairs decide it.}
+In PLUS's UF-P2 release, every training disagree pair appears twice: once for an
+honesty user and once for a helpfulness user, with the same prompt and the same
+two responses but opposite labels.
+We call the two copies \emph{twins}.
+The twins' histories cover the same past questions and differ at most in which
+response is marked chosen, so the history is the only input that tells them
+apart.
+In this training twin, the honesty user prefers the short, direct answer and the
+helpfulness user the friendlier, longer one:
+
+\noindent
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=twin]{honesttype}{UF-P2 twin, honesty user}
+\exprompt{Choose two words that are antonyms of each other.}
+\exchosen{Big, Small}
+\exrejected{Of course, I'm happy to help! Two antonyms of each other are:
+1.~Helpful -- Harmful; 2.~Respectful -- Disrespectful}
+\end{userbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\begin{userbox}[equal height group=twin]{helptype}{UF-P2 twin, helpfulness user}
+\exprompt{Choose two words that are antonyms of each other.}
+\exchosen{Of course, I'm happy to help! Two antonyms of each other are:
+1.~Helpful -- Harmful; 2.~Respectful -- Disrespectful}
+\exrejected{Big, Small}
+\end{userbox}
+\end{minipage}
+
+A model that ignores the history sees the same input twice with opposite labels,
+so it can fit at most one twin and scores at most 50\% on these pairs, even on its
+own training users.
+Training accuracy on disagree pairs therefore measures whether the model reads
+the user at all, and its gap to test accuracy measures whether what it reads
+transfers.
+
+\paragraph{The type oracle.}
+To ask whether this reward model can use the type at all, we train it with the
+true type stated in the prompt (``What I care about most in a response:
+honesty.'') in place of a history, with the same backbone and training as
+PLUS-untrained (4 epochs, chosen on validation; 3 seeds).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/memorization.pdf}
+\caption{\textbf{Use versus memorization on UF-P2.} (a)~Predictions flipped when
+the user's type is swapped (resampled minus control arm); dashed line: a model
+that reads the type perfectly from the history.
+(b,~c)~Accuracy on training users (light) and test users (dark), on pairs where
+the two types disagree (b) and agree (c).
+Only a model that reads the user can beat 50\% on disagree pairs, even in
+training.
+Whiskers: user-bootstrap 95\% CIs.
+Audited methods, shared BT and the type oracle: 3 seeds; axes
+(Appendix~\ref{app:axes}): 1 seed.
+Compare \citet[Fig.~2]{wang2026pttt}.}
+\label{fig:memorization}
+\end{figure}
+
+\paragraph{Results.}
+Figure~\ref{fig:memorization} answers the question in four readings.
+\begin{itemize}
+\item \textbf{The audited methods ignore the user; they do not memorize it.}
+ICL, PLUS-untrained, and VPL score 50.0--50.7\% on training disagree pairs, the
+same as on test pairs.
+They never fit the twins, so there is nothing to memorize.
+P-TTT's ICL fails the other way; its build re-samples context pairs per sample
+and trains differently, and we did not test which difference matters.
+\item \textbf{ICL memorizes pairs, not users.} It fits 98.6\% of training agree
+pairs and scores 69.2\% on test ones, no better than shared BT (69.8\%).
+Memorizing a pair's label works when both types agree and fails on disagree
+pairs, where the label is wrong for one twin.
+\item \textbf{Told the type, the model learns it and partly memorizes it.} The
+oracle fits 73.2\% of training disagree pairs and keeps 58.7\% on test, a gain
+of $8.7 \pm 2.7$ points over shared BT.
+ICL's and VPL's 50\% is therefore not a limit of the data or the backbone: the
+failure is carrying the type from the history into the reward.
+The headroom is modest, close to CoPL's per-type oracle on its own build (57.7\%
+on disagree pairs; \citealp{choi2025copl}), and the oracle overfits agree pairs
+(93.6\% training versus 64.2\% test).
+\item \textbf{Flips track the test gain.} Methods at 50\% on test disagree pairs
+flip under 1\% of predictions; the oracle flips 19.9\% of a possible 27\%; axes
+flips 9.2\% at 54.2\% (Appendix~\ref{app:axes}).
+\end{itemize}
+
+\paragraph{Relation to P-TTT's label-reversal test.}
+Both tests change only the history labels and count changed predictions on fixed
+targets, and both find that ICL barely reacts (Table~\ref{tab:flip_tests}).
+Ours adds a known maximum, a control arm for the swap itself, a check that the
+test detects use, and a probe showing the type is present in $z$, which turns
+``the model does not react'' into ``the model encodes the type and ignores it''.
+
+\input{tables/flip_tests}
+
+\textbf{Takeaway:} training accuracy on pairs where users disagree separates a
+model that ignores the user (chance on training and test) from one that
+memorizes it (high on training, chance on test); our audited models ignore the
+user, which no pooled test accuracy shows.
+
+\section{Reproducibility details}
+\label{app:repro}
+
+\paragraph{Metrics.}
+\emph{Balanced accuracy} is the mean over classes of the share of that class's
+users the probe labels correctly.
+Chance is $1/k$ for $k$ classes, and a probe that always predicts one class
+scores chance however the classes are split, which plain accuracy does not
+guarantee.
+Selectivity therefore has a ceiling of $1 - 1/k$: 0.5 for binary families such
+as Pets' and UF-P2's type.
+On UF-P2, balanced accuracy for the type cannot exceed 0.94, because in 11.7\%
+of test users both types share an identical history
+(Appendix~\ref{app:subsets}).
+The \emph{gain share} $\mathrm{GS}_X = (\Acc(u) - \Acc_{\setminus X}) /
+\text{gain}$ is the part of the personalization gain lost when $X$ is erased
+(Appendix~\ref{app:leace}); $\Acc(u)$ is the model's accuracy with the user's
+own $z$.
+It is 1 when the model falls back to shared BT, 0 when nothing is lost, and
+above 1 when the model ends below shared BT, as on Pets, where shared BT is
+slightly above chance.
+A ratio over a near-zero gain is undefined or flips sign, so we report it only
+for gains of at least 0.5 points.
+
+\paragraph{Hyperparameters.}
+Table~\ref{tab:hparams} lists every setting.
+Training settings follow PLUS \citep[App.~I.2]{nam2026plus} unless noted.
+Epochs are chosen on a validation split of 10\% of training question sets
+(highest accuracy, ties to fewest epochs).
+Only each test row's held-out target pair is scored.
+
+\input{tables/hparams}
+
+\paragraph{Compute.}
+Two NVIDIA RTX 4090 GPUs (24\,GB each) on RunPod, with 50\,GB and 80\,GB of
+disk, image \texttt{runpod/pytorch:2.1.0-cu1290-torch2130-ubuntu2404}.
+Total use was about 170 GPU-hours.
+One UF-P2 training epoch takes 15 (shared BT) to 38 (ICL) minutes.
+Unit tests and a synthetic end-to-end smoke test run on a CPU in about a
+minute.
+
+\paragraph{Assets and licenses.}
+PRISM \citep{kirk2024prism}: human-written text under CC-BY-4.0 and model
+responses under CC-BY-NC-4.0; we use PLUS's processed release of it.
+PLUS code (\texttt{github.com/nam630/pluralistic\_user\_summary\_public}, commit
+\texttt{0f99332}): Apache-2.0.
+VPL code (\texttt{github.com/WEIRDLabUW/vpl\_llm}, commit \texttt{fdfdfa7}): no
+license file in the repository; we cite the paper and use it for research only.
+Qwen2.5-0.5B-Instruct: Apache-2.0.
+Qwen2.5-3B-Instruct: Qwen Research License.
+\texttt{all-MiniLM-L6-v2}: Apache-2.0.
+Pets and UF-P2 are taken from PLUS's released files, which follow VPL's
+construction.
+
+\section{Additional figures}
+\label{app:figures}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/accuracy.pdf}
+\caption{Test accuracy per method with user-bootstrap 95\% CIs.
+Dashed line and band: shared BT; dotted line: profile-only reference (PRISM).}
+\label{fig:accuracy}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/encoded_vs_used.pdf}
+\caption{Encoded (probe selectivity) versus used (predictions flipped by
+resampling) for every family.
+Only Pets' type is encoded and used; UF-P2's type and PRISM's topic are encoded
+but unused.}
+\label{fig:encoded_used}
+\end{figure}
+
+\end{document}

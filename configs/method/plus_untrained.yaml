@@ -1,0 +1,2 @@
+# z = frozen 3B summary of the history. Read z as RM hidden states averaged over summary tokens.
+method: {name: plus_untrained, has_z: true, z_site: hidden_states, z_tokens: summary}

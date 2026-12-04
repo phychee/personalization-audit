@@ -1,0 +1,14 @@
+# Planted-signal check, additive form (docs/DECISIONS.md, Further checks): PRISM where every woman
+# prefers the shorter response, in train and test; everyone else keeps their real labels. Can
+# the reward model learn a simple preference that depends on a stated trait, with PRISM's data
+# size? Built from processed PRISM:
+#   python scripts/prepare_data.py --dataset prism_planted_short
+dataset:
+  name: prism_planted_short
+  source: data/processed/prism
+  planted: {column: gender, group: Female, mode: shorter}
+  # PRISM's epochs, not re-tuned. Only these two methods: the history methods would read
+  # history labels that were not relabelled.
+  tuned:
+    shared_bt: {epochs: 1}
+    profile:   {epochs: 1}

@@ -1,0 +1,16 @@
+# Role: secondary. User type known (helpfulness vs honesty); gain small.
+dataset:
+  name: uf_p2
+  source: PLUS's released files   # infra/get_data.sh, then scripts/prepare_data.py
+  vpl_kl_loss_weight: 0.0         # VPL's submit_job_UF_P_2.sh
+  # Chosen on validation (train with tune=true). Fill in and commit before the final runs.
+  tuned:
+    shared_bt:      {epochs: 1}             # val acc .605 .603 .589 (e1 e2 e4)
+    icl:            {epochs: 4}             # .614 .612 .629 .587 (e1 e2 e4 e8)
+    plus_untrained: {epochs: 1}             # .607 .603 .581
+    vpl:            {epochs: 1, lr: 3.0e-4} # .621 .621 .609; lr 9e-6 .590 .593 .591
+    axes:           {epochs: 1}             # .615 at e1, lower at e2 (head_lr 3e-4)
+    type_oracle:    {epochs: 4}             # .612 .621 .646 (e1 e2 e4); still rising, e8 not tried
+  families:
+    # match: donors answered the same questions, so a swap changes only the labels
+    type: {kind: categorical, column: user_type, match: [question_set]}

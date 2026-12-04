@@ -1,0 +1,15 @@
+\begin{table}[h]
+\centering\footnotesize
+\caption{Evaluation subsets and their test pairs. Every method is scored on each subset of the same test pairs.}
+\label{tab:subsets}
+\begin{tabularx}{\linewidth}{@{}lYrrr@{}}
+\toprule
+\textbf{Subset} & \textbf{Test pairs kept, and why} & \textbf{Pets} & \textbf{UF-P2} & \textbf{PRISM} \\
+\midrule
+All & Every test pair: what published results report & 194 & 2{,}000 & 1{,}000 \\
+Disagree & The user types prefer different responses: the only pairs where personalization can matter & 194 & 1{,}082 & n/a \\
+Agree & Every type prefers the same response: one shared reward can get these right & 0 & 918 & n/a \\
+Target not in history & The scored pair is not one of the user's own past comparisons: rules out copying a past label & 180 & 2{,}000 & 1{,}000 \\
+\bottomrule
+\end{tabularx}
+\end{table}

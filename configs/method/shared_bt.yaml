@@ -1,0 +1,2 @@
+# Baseline: one BT reward model, no user info. Defines the personalization gain.
+method: {name: shared_bt, has_z: false}

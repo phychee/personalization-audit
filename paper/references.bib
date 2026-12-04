@@ -1,0 +1,295 @@
+% references.bib -- every key cited in main.tex. Entries checked against arXiv,
+% the ACL Anthology, and the venue pages on 2026-11-27. Entries under "Added for the
+% appendix" were added 2026-11-30: LoRe, CoPL, VRF and Bertinetto et al. checked against
+% arXiv / ACL Anthology listings; the three collaborative-filtering classics are standard entries.
+
+%% ---------------------------------------------------------------------
+%% General
+%% ---------------------------------------------------------------------
+
+@inproceedings{ouyang2022training,
+  title     = {Training Language Models to Follow Instructions with Human Feedback},
+  author    = {Ouyang, Long and Wu, Jeffrey and Jiang, Xu and Almeida, Diogo and Wainwright, Carroll and Mishkin, Pamela and Zhang, Chong and Agarwal, Sandhini and Slama, Katarina and Ray, Alex and Schulman, John and Hilton, Jacob and Kelton, Fraser and Miller, Luke and Simens, Maddie and Askell, Amanda and Welinder, Peter and Christiano, Paul F. and Leike, Jan and Lowe, Ryan},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {35},
+  pages     = {27730--27744},
+  year      = {2022},
+  eprint    = {2203.02155},
+  archivePrefix = {arXiv}
+}
+
+%% ---------------------------------------------------------------------
+%% Personalized / pluralistic reward models
+%% ---------------------------------------------------------------------
+
+@inproceedings{poddar2024vpl,
+  title     = {Personalizing Reinforcement Learning from Human Feedback with Variational Preference Learning},
+  author    = {Poddar, Sriyash and Wan, Yanming and Ivison, Hamish and Gupta, Abhishek and Jaques, Natasha},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {37},
+  year      = {2024},
+  eprint    = {2408.10075},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{nam2026plus,
+  title     = {Learning to Summarize User Information for Personalized Reinforcement Learning from Human Feedback},
+  author    = {Nam, Hyunji and Wan, Yanming and Liu, Mickel and Lian, Jianxun and Ahnn, Peter and Jaques, Natasha},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  eprint    = {2507.13579},
+  archivePrefix = {arXiv},
+  url       = {https://arxiv.org/abs/2507.13579}
+}
+
+@inproceedings{siththaranjan2024dpl,
+  title     = {Distributional Preference Learning: Understanding and Accounting for Hidden Context in {RLHF}},
+  author    = {Siththaranjan, Anand and Laidlaw, Cassidy and Hadfield-Menell, Dylan},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2024},
+  eprint    = {2312.08358},
+  archivePrefix = {arXiv}
+}
+
+@article{li2024prlhf,
+  title   = {Personalized Language Modeling from Personalized Human Feedback},
+  author  = {Li, Xinyu and Zhou, Ruiyang and Lipton, Zachary C. and Leqi, Liu},
+  journal = {arXiv preprint arXiv:2402.05133},
+  year    = {2024},
+  url     = {https://arxiv.org/abs/2402.05133}
+}
+
+@inproceedings{ryan2025synthesizeme,
+  title     = {{S}ynthesize{M}e! Inducing Persona-Guided Prompts for Personalized Reward Models in {LLM}s},
+  author    = {Ryan, Michael J. and Shaikh, Omar and Bhagirath, Aditri and Frees, Daniel and Held, William and Yang, Diyi},
+  booktitle = {Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  pages     = {8045--8078},
+  address   = {Vienna, Austria},
+  publisher = {Association for Computational Linguistics},
+  year      = {2025},
+  doi       = {10.18653/v1/2025.acl-long.397},
+  url       = {https://aclanthology.org/2025.acl-long.397/}
+}
+
+@inproceedings{zhang2026epipersona,
+  title     = {{E}pi{P}ersona: Persona Projection and Episode Coupling for Pluralistic Preference Modeling},
+  author    = {Zhang, Yujie and Yuan, Weikang and Jiang, Zhuoren and Yan, Pengwei},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+  pages     = {54804--54823},
+  address   = {Budapest, Hungary},
+  publisher = {Association for Computational Linguistics},
+  year      = {2026},
+  url       = {https://aclanthology.org/2026.emnlp-main.2413/}
+}
+
+@inproceedings{rezk2026crisis,
+  title     = {The Reward Model Selection Crisis in Personalized Alignment},
+  author    = {Rezk, Fady and Pan, Yuangang and Foo, Chuan-Sheng and Xu, Xun and Chen, Nancy F. and Gouk, Henry and Hospedales, Timothy},
+  booktitle = {Findings of the Association for Computational Linguistics: {EMNLP} 2026},
+  pages     = {2510--2528},
+  address   = {Budapest, Hungary},
+  publisher = {Association for Computational Linguistics},
+  year      = {2026},
+  url       = {https://aclanthology.org/2026.findings-emnlp.123/}
+}
+
+@article{wang2026pttt,
+  title   = {Using Context Is Not Enough: Test-Time Training for Personalized Reward Modeling},
+  author  = {Wang, Bohao and Zhao, Xiaoyan and Zhang, Yang and Guo, Jinghang and Chen, Chun and Wang, Can and Chen, Jiawei},
+  journal = {arXiv preprint arXiv:2609.35109},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2609.35109}
+}
+
+@inproceedings{cai2026mrm,
+  title     = {One Adapts to Any: Meta Reward Modeling for Personalized {LLM} Alignment},
+  author    = {Cai, Hongru and Li, Yongqi and Yu, Tiezheng and Zhu, Fengbin and Wang, Wenjie and Feng, Fuli and Li, Wenjie},
+  booktitle = {Proceedings of the 49th International ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR)},
+  year      = {2026},
+  url       = {https://arxiv.org/abs/2601.18731}
+}
+
+%% ---------------------------------------------------------------------
+%% PRISM and follow-ups
+%% ---------------------------------------------------------------------
+
+@inproceedings{kirk2024prism,
+  title     = {The {PRISM} Alignment Dataset: What Participatory, Representative and Individualised Human Feedback Reveals About the Subjective and Multicultural Alignment of Large Language Models},
+  author    = {Kirk, Hannah Rose and Whitefield, Alexander and R{\"o}ttger, Paul and Bean, Andrew M. and Margatina, Katerina and Mosquera-Gomez, Rafael and Ciro, Juan and Bartolo, Max and Williams, Adina and He, He and Vidgen, Bertie and Hale, Scott A.},
+  booktitle = {Advances in Neural Information Processing Systems (Datasets and Benchmarks Track)},
+  volume    = {37},
+  pages     = {105236--105344},
+  year      = {2024},
+  eprint    = {2404.16019},
+  archivePrefix = {arXiv}
+}
+
+@article{kirk2026prismx,
+  title   = {{PRISM-X}: Experiments on Personalised Fine-Tuning with Human and Simulated Users},
+  author  = {Kirk, Hannah Rose and Leqi, Liu and Zeng, Fanzhi and Davidson, Henry and Vidgen, Bertie and Summerfield, Christopher and Hale, Scott A.},
+  journal = {arXiv preprint arXiv:2605.13307},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2605.13307}
+}
+
+@article{neplenbroek2026topics,
+  title   = {Topics as Proxies for Sociodemographics: How Conversational Context Affects {LLM} Answers},
+  author  = {Neplenbroek, Vera and Sarti, Gabriele and Bisazza, Arianna and Fern{\'a}ndez, Raquel},
+  journal = {arXiv preprint arXiv:2606.02776},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2606.02776}
+}
+
+%% ---------------------------------------------------------------------
+%% Probing, erasure, and sanity checks
+%% ---------------------------------------------------------------------
+
+@inproceedings{hewitt2019control,
+  title     = {Designing and Interpreting Probes with Control Tasks},
+  author    = {Hewitt, John and Liang, Percy},
+  booktitle = {Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing ({EMNLP-IJCNLP})},
+  pages     = {2733--2743},
+  address   = {Hong Kong, China},
+  publisher = {Association for Computational Linguistics},
+  year      = {2019},
+  doi       = {10.18653/v1/D19-1275}
+}
+
+@article{elazar2021amnesic,
+  title   = {Amnesic Probing: Behavioral Explanation with Amnesic Counterfactuals},
+  author  = {Elazar, Yanai and Ravfogel, Shauli and Jacovi, Alon and Goldberg, Yoav},
+  journal = {Transactions of the Association for Computational Linguistics},
+  volume  = {9},
+  pages   = {160--175},
+  year    = {2021},
+  doi     = {10.1162/tacl_a_00359}
+}
+
+@inproceedings{belrose2023leace,
+  title     = {{LEACE}: Perfect Linear Concept Erasure in Closed Form},
+  author    = {Belrose, Nora and Schneider-Joseph, David and Ravfogel, Shauli and Cotterell, Ryan and Raff, Edward and Biderman, Stella},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {36},
+  year      = {2023},
+  eprint    = {2306.03819},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{adebayo2018sanity,
+  title     = {Sanity Checks for Saliency Maps},
+  author    = {Adebayo, Julius and Gilmer, Justin and Muelly, Michael and Goodfellow, Ian and Hardt, Moritz and Kim, Been},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {31},
+  year      = {2018}
+}
+
+@inproceedings{geiger2021causal,
+  title     = {Causal Abstractions of Neural Networks},
+  author    = {Geiger, Atticus and Lu, Hanson and Icard, Thomas and Potts, Christopher},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {34},
+  year      = {2021}
+}
+
+@misc{chan2022causal,
+  title        = {Causal Scrubbing: A Method for Rigorously Testing Interpretability Hypotheses},
+  author       = {Chan, Lawrence and Garriga-Alonso, Adri{\`a} and Goldowsky-Dill, Nicholas and Greenblatt, Ryan and Nitishinskaya, Jenny and Radhakrishnan, Ansh and Shlegeris, Buck and Thomas, Nate},
+  howpublished = {Alignment Forum},
+  year         = {2022},
+  url          = {https://www.alignmentforum.org/posts/JvZhhzycHu2Yd57RN/causal-scrubbing-a-method-for-rigorously-testing-interpretability-hypotheses}
+}
+
+@inproceedings{zhang2024best,
+  title     = {Towards Best Practices of Activation Patching in Language Models: Metrics and Methods},
+  author    = {Zhang, Fred and Nanda, Neel},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2024}
+}
+
+%% ---------------------------------------------------------------------
+%% Added for the appendix (2026-11-30)
+%% ---------------------------------------------------------------------
+
+@article{bose2025lore,
+  title   = {{LoRe}: Personalizing {LLMs} via Low-Rank Reward Modeling},
+  author  = {Bose, Avinandan and Xiong, Zhihan and Chi, Yuejie and Du, Simon Shaolei and Xiao, Lin and Fazel, Maryam},
+  journal = {arXiv preprint arXiv:2504.14439},
+  year    = {2025},
+  url     = {https://arxiv.org/abs/2504.14439}
+}
+
+@inproceedings{choi2025copl,
+  title     = {{CoPL}: Collaborative Preference Learning for Personalizing {LLMs}},
+  author    = {Choi, Youngbin and others},
+  booktitle = {Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing},
+  pages     = {12875--12893},
+  address   = {Suzhou, China},
+  publisher = {Association for Computational Linguistics},
+  year      = {2025},
+  doi       = {10.18653/v1/2025.emnlp-main.650},
+  url       = {https://aclanthology.org/2025.emnlp-main.650/}
+}
+
+@article{lee2026vrf,
+  title   = {Uncertainty-Aware Variational Reward Factorization via Probabilistic Preference Bases for {LLM} Personalization},
+  author  = {Lee, Gyuseok and Kweon, Wonbin and Yue, Zhenrui and Kang, SeongKu and Han, Jiawei and Wang, Dong},
+  journal = {arXiv preprint arXiv:2604.00997},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2604.00997}
+}
+
+@article{koren2009matrix,
+  title   = {Matrix Factorization Techniques for Recommender Systems},
+  author  = {Koren, Yehuda and Bell, Robert and Volinsky, Chris},
+  journal = {Computer},
+  volume  = {42},
+  number  = {8},
+  pages   = {30--37},
+  year    = {2009},
+  doi     = {10.1109/MC.2009.263}
+}
+
+@inproceedings{salakhutdinov2008pmf,
+  title     = {Probabilistic Matrix Factorization},
+  author    = {Salakhutdinov, Ruslan and Mnih, Andriy},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {20},
+  pages     = {1257--1264},
+  year      = {2008}
+}
+
+@inproceedings{he2017ncf,
+  title     = {Neural Collaborative Filtering},
+  author    = {He, Xiangnan and Liao, Lizi and Zhang, Hanwang and Nie, Liqiang and Hu, Xia and Chua, Tat-Seng},
+  booktitle = {Proceedings of the 26th International Conference on World Wide Web},
+  pages     = {173--182},
+  year      = {2017},
+  doi       = {10.1145/3038912.3052569}
+}
+
+@inproceedings{bertinetto2019closedform,
+  title     = {Meta-Learning with Differentiable Closed-Form Solvers},
+  author    = {Bertinetto, Luca and Henriques, Jo{\~a}o F. and Torr, Philip H. S. and Vedaldi, Andrea},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2019},
+  eprint    = {1805.08136},
+  archivePrefix = {arXiv}
+}
+
+@article{kleinberg2024inversion,
+  title   = {The Inversion Problem: Why Algorithms Should Infer Mental State and Not Just Predict Behavior},
+  author  = {Kleinberg, Jon and Ludwig, Jens and Mullainathan, Sendhil and Raghavan, Manish},
+  journal = {Perspectives on Psychological Science},
+  year    = {2024}
+}
+
+@article{bradley1952rank,
+  title   = {Rank Analysis of Incomplete Block Designs: {I}. The Method of Paired Comparisons},
+  author  = {Bradley, Ralph Allan and Terry, Milton E.},
+  journal = {Biometrika},
+  volume  = {39},
+  number  = {3/4},
+  pages   = {324--345},
+  year    = {1952},
+  doi     = {10.2307/2334029}
+}

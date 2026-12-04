@@ -1,0 +1,13 @@
+# Shared reward + per-user axes (zaudit.axes; paper App. D). A follow-up designed from the
+# audit's UF-P2 finding (type encoded but unused). z = the user's fitted axis weights w.
+method:
+  name: axes
+  has_z: true
+  z_site: fitted_weights
+  k: 4                     # number of shared preference axes
+  prior: 1.0               # L2 prior on w: larger keeps users closer to the shared model
+  newton_steps: 5          # steps of the per-user logistic fit (converges in 3-4 for K = 4)
+  shared_loss_weight: 0.5  # weight of the shared reward's own BT loss
+  head_lr: 3.0e-4          # new heads; the backbone keeps train.lr (9e-6). VPL's fresh heads
+                           # learned nothing on Pets at 9e-6 and fit it at 3e-4
+  micro_batch: 2           # examples per forward pass; each is 2 x (history pairs + 1) sequences

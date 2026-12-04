@@ -1,0 +1,24 @@
+# Shared defaults for every real run. Dataset and method files override these.
+seed: 0
+allow_dirty: false
+wandb: {enabled: true, tags: []}
+
+model:
+  reward_model: Qwen/Qwen2.5-0.5B-Instruct   # all methods, following PLUS on PRISM
+  summarizer: Qwen/Qwen2.5-3B-Instruct       # frozen, PLUS-untrained only
+  dtype: bfloat16
+
+train:          # PLUS (arXiv 2507.13579v3) Table 14
+  lr: 9.0e-6
+  epochs: null              # PLUS does not report it: choose with tune=true, see dataset.tuned
+  batch_size: 256
+  max_norm: 1.0
+  warmup_ratio: 0.03        # VPL's code hardcodes the same value
+tune: false     # true: fit on 90% of train, score the held-out 10%, never touch test
+
+audit:
+  n_boot: 2000
+  probe_n_control: 5
+  max_fit_histories: 1000      # histories used to fit the per-layer erasers
+  min_gain_for_share: 0.005    # below 0.5 pt gain, report GS as undefined
+  resample_donors: 5           # donors per test user and class in resample ablation

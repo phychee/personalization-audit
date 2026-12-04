@@ -1,0 +1,4 @@
+# Reference, PRISM only: the survey families (demographics, stated preferences) as text in the
+# prompt instead of a history. Trained and scored like the others; resampled by swapping in
+# a donor's survey answers; not probed (no z to read).
+method: {name: profile, has_z: false}

@@ -1,0 +1,13 @@
+# Planted-signal check (docs/DECISIONS.md, Further checks): PRISM with every woman's scored pair
+# reversed, in train and test. Can the reward model learn a preference that depends on a
+# stated trait, with PRISM's data size? Built from processed PRISM:
+#   python scripts/prepare_data.py --dataset prism_planted
+dataset:
+  name: prism_planted
+  source: data/processed/prism
+  planted: {column: gender, group: Female}
+  # PRISM's epochs, not re-tuned. Only these two methods: the history methods would read
+  # history labels that were not reversed.
+  tuned:
+    shared_bt: {epochs: 1}
+    profile:   {epochs: 1}

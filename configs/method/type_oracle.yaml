@@ -1,0 +1,4 @@
+# Reference, UF-P2 only: the user's true type stated in the prompt instead of a history.
+# Shows whether this reward model can use the type at all. Trained and scored like the
+# others; resampled by swapping in the donor's type; not probed (no z to read).
+method: {name: type_oracle, has_z: false}

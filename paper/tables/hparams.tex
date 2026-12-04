@@ -1,0 +1,52 @@
+\begin{table}[h]
+\centering\footnotesize
+\caption{Hyperparameters.}
+\label{tab:hparams}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.27\linewidth}Y@{}}
+\toprule
+\textbf{Component} & \textbf{Setting} & \textbf{Value} \\
+\midrule
+Reward models & Backbone & Qwen2.5-0.5B-Instruct, all methods \\
+ & Optimizer & Adam, $\beta = (0.9, 0.95)$, no weight decay (PLUS's \texttt{train\_rm}: shared BT, ICL, PLUS-untrained, profile, type oracle); AdamW with weight decay 0.001 (VPL); AdamW with PyTorch defaults (axes) \\
+ & Schedule & Linear warmup, then cosine decay \\
+ & Learning rate & $9\times10^{-6}$; $3\times10^{-4}$ for VPL (the only rate in PLUS's grid at which VPL trains above chance on Pets) \\
+ & Batch size & 256; 128 for ICL on PRISM \\
+ & Max.\ sequence length & 16{,}384 tokens, so no scored response is truncated \\
+ & Epochs, Pets & Shared BT 4, ICL 1, PLUS-untrained 8, VPL 4, axes 1 \\
+ & Epochs, UF-P2 & Shared BT 1, ICL 4, PLUS-untrained 1, VPL 1, type oracle 4, axes 1 \\
+ & Epochs, PRISM & 1 for every method, including the profile reference \\
+ & Warmup; gradient clip & 3\% of steps; norm 1.0 \\
+ & Precision & bfloat16 training; float32 scoring \\
+ & Seeds & Pets 1; UF-P2 3; PRISM 3; planted checks, LEACE erasure and axes 1 \\
+ & ICL template & PLUS's, except that ours ends with ``keep this in mind to personalize your response''; ICL on UF-P2 still matches its published accuracy within noise \\
+\midrule
+VPL & Encoder & Hidden size 512, latent size 512; history pairs embedded once by the untrained backbone (last-token state) \\
+ & KL weight & $10^{-4}$ (Pets), 0 (UF-P2, PRISM), from VPL's released scripts \\
+\midrule
+Summarizer & Model & Qwen2.5-3B-Instruct, frozen (PLUS-untrained) \\
+ & Sampling & Temperature 1.0; one summary per history \\
+\midrule
+Histories & Length & Pets 5 comparisons; UF-P2 4 comparisons; PRISM 3 conversations \\
+\midrule
+Probes & Categorical families & Logistic regression ($C = 1$) on standardized $z$, balanced accuracy \\
+ & Stated-preference ratings & Multi-output ridge regression on standardized $z$, penalty chosen by cross-validation over $10^{-3}$ to $10^{3}$; mean Spearman correlation \\
+ & Controls & $M = 5$ shuffled-label probes per family \\
+ & Train/test split & Unseen question sets (Pets, UF-P2); fixed 500/500 split of persons (PRISM) \\
+ & Category merging & Categories below 10\% of persons merged \\
+ & Topic clusters & k-means, $k=8$, \texttt{all-MiniLM-L6-v2} embeddings of opening prompts; 5 clusters after dissolving small ones \\
+ & Confidence intervals & $t$-intervals over seeds (probes do not save per-user predictions) \\
+\midrule
+Resample ablation & Donors & 5 per class (control and resampled arms); up to 5 lookalikes \\
+ & Gain share reported & Only for gains $\ge$0.5 points \\
+\midrule
+LEACE (VPL) & Precision & float64 (in float32 the near-singular covariance leaves type linearly decodable) \\
+\midrule
+Type oracle (App.~\ref{app:memorization}) & Prompt & ``What I care about most in a response: \{helpfulness, honesty\}.'' in place of the history; otherwise as PLUS-untrained \\
+\midrule
+Axes (App.~\ref{app:axes}) & User factor & $K = 4$; Gaussian prior with precision 1.0; 5 Newton steps \\
+ & Training & Head learning rate $3\times10^{-4}$ (backbone $9\times10^{-6}$); shared-reward BT loss weight 0.5 \\
+\midrule
+Statistics & Bootstrap & User-level, 2{,}000 resamples, 95\% percentile CIs pooled over seeds \\
+\bottomrule
+\end{tabularx}
+\end{table}

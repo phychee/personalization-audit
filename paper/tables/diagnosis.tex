@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Diagnosis per family. Encoded: probe selectivity CI above 0 (\checkmark), above 0 but selectivity $<$0.05 (weak), or including 0 ($\times$). Used: most predictions flipped by resampling, across methods.}
+\label{tab:diagnosis}
+\begin{tabularx}{\linewidth}{@{}llccclY@{}}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{Encoded in $z$}} & & \\
+\cmidrule(lr){3-5}
+\textbf{Data} & \textbf{Family} & \textbf{ICL} & \textbf{PLUS-u.} & \textbf{VPL} & \textbf{Used} & \textbf{Reading $\rightarrow$ implied fix} \\
+\midrule
+Pets & Type & \checkmark & \checkmark & \checkmark & yes (50\%) & Works as intended; validates the audit \\
+UF-P2 & Type & \checkmark & weak & \checkmark & no ($\le$0.7\%) & ICL, VPL: unused $\rightarrow$ train reward model to use $z$. PLUS: dropped $\rightarrow$ train summarizer \\
+PRISM & Gender & \checkmark & \checkmark & weak & no ($\le$1\%) & Encoded, unused; profile ties $\rightarrow$ data \\
+PRISM & Topic & \checkmark & \checkmark & $\times$ & no ($\le$1\%) & Encoded but unused $\rightarrow$ data \\
+PRISM & Region & \checkmark & $\times$ & $\times$ & no & Compression drops it; ICL ignores it $\rightarrow$ data \\
+PRISM & Age, stated prefs. & $\times$ & $\times$ & $\times$ & no & Absent; unused even when stated $\rightarrow$ data \\
+All & Residual & -- & -- & -- & no & No unnamed user information used \\
+\bottomrule
+\end{tabularx}
+\end{table}

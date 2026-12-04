@@ -1,0 +1,15 @@
+# Role: CHECK of the audit (paper Sec. 4.2). Resampling user type must remove >= 80% of the gain.
+dataset:
+  name: pets
+  source: PLUS's released files   # infra/get_data.sh, then scripts/prepare_data.py
+  split: divergent                # every released pair is cat vs dog
+  vpl_kl_loss_weight: 1.0e-4      # VPL's submit_job_pets.sh
+  # Chosen on validation (train with tune=true). Fill in and commit before the final runs.
+  tuned:
+    shared_bt:      {epochs: 4}             # val acc .518 .497 .538 (e1 e2 e4): chance by design
+    icl:            {epochs: 1}             # 1.0 at e1 e2 e4; ties go to fewest epochs
+    plus_untrained: {epochs: 8}             # .736 .954 .975 .990 .990 (e1-e16)
+    vpl:            {epochs: 4, lr: 3.0e-4} # .533 .995 1.0 (e1 e2 e4); lr 9e-6 stayed near .57
+    axes:           {epochs: 1}             # val 1.0 at e1; ties go to fewest epochs
+  families:
+    type: {kind: categorical, column: user_type, match: []}   # match: resample donors share these

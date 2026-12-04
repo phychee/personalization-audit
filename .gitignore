@@ -1,0 +1,39 @@
+# Per-run outputs (checkpoints, z arrays, predictions). Large; live on the RunPod
+# network volume and, if worth keeping, on W&B / HF Hub. NOT in git.
+outputs/
+data/raw/
+data/processed/
+wandb/
+hf_cache/
+# On a pod, these are symlinks to the network volume (infra/runpod_setup.sh). A trailing
+# slash would match only directories, so the links would make the tree dirty.
+/outputs
+/data
+
+# Job logs from infra/launch.sh. Must stay ignored, or the dirty-tree check refuses the job.
+/logs
+
+# Small aggregated results ARE committed (results/). They are what the paper reads.
+
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# LaTeX build junk
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.out
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.synctex.gz
+paper/**/*.fls
+paper/**/*.fdb_latexmk
+paper/**/*.toc
+paper/build/
+paper/main.pdf
+.uv-cache/

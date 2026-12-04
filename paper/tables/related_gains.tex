@@ -1,0 +1,17 @@
+\begin{table}[h]
+\centering\footnotesize
+\caption{PRISM gains over each paper's own shared BT model (accuracy points; positive means personalization helped). Absolute accuracies are not comparable across rows: each paper builds its own split, user filter and backbone.}
+\label{tab:related_gains}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.28\linewidth}rY@{}}
+\toprule
+\textbf{Source} & \textbf{Setup} & \textbf{Shared BT} & \textbf{Gain over shared BT} \\
+\midrule
+Ours & PLUS's release, Qwen2.5-0.5B, known users, 3 seeds & 63.5 & PLUS-untrained $+0.4$; profile $-0.3$; ICL $-1.4$; VPL $-1.7$ \\
+\citet{nam2026plus} & Same release and backbone & 59.8 (known users) / 62.9 (new users) & Known users: PLUS (RL) $+3.1$, PLUS-untrained $+1.5$, VPL $+0.6$, ICL $+0.3$. New users: PLUS-untrained $-0.6$, ICL $-2.3$, PLUS (RL) $-3.2$, VPL $-3.8$ \\
+\citet{cai2026mrm} & 1{,}287 users, frozen Skywork-Reward-V2 embeddings, 20 user splits & 64.4 & MRM $+0.9$; SynthesizeMe $0.0$ (fine-tuned), $-0.7$ (in context); VPL $-0.1$; LoRe $-1.4$ \\
+\citet{bose2025lore} & 643 seen and 643 unseen users & 62.5 & LoRe $+8.5$; VPL $-1.1$ \\
+\citet{lee2026vrf} & Own split, Qwen3-0.6B, 5 seeds & 60.1 & VRF $+1.7$; LoRe $-0.1$; VPL $-0.9$ \\
+\citet{rezk2026crisis} & Own setup & 77.9 & VPL $-9.5$; every personalized model below the shared one \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,14 @@
+# Synthetic end-to-end check of the audit code. CPU, about a minute.
+dataset: {name: synthetic}
+method: {name: toy_bilinear}
+seed: 0
+allow_dirty: true          # smoke runs are throwaway; real runs must be committed
+wandb: {enabled: false}
+world:
+  n_users: 400
+  pairs_per_user: 20
+  d_feat: 8
+  d_z: 16
+  z_noise: 0.5
+families: [type, region]
+n_boot: 300
